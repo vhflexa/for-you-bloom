@@ -1,339 +1,368 @@
+
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodla Çiçek Buketi</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #070811;
-      overflow: hidden;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      color: #e5e7eb;
-    }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-    .hud {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      display: flex;
-      gap: 8px;
-      z-index: 20;
-    }
-    button {
-      background: rgba(17, 20, 34, 0.78);
-      color: #f3f4f6;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 12px;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-    }
-    button:hover {
-      border-color: rgba(244, 114, 182, 0.65);
-    }
-    .code-card {
-      position: fixed;
-      left: 24px;
-      bottom: 24px;
-      width: min(560px, calc(100vw - 48px));
-      background: rgba(15, 16, 26, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-      overflow: hidden;
-      z-index: 15;
-      backdrop-filter: blur(10px);
-    }
-    .code-card.hidden { display: none; }
-    .code-bar {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 10px 14px;
-      background: rgba(255, 255, 255, 0.03);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
-      color: #9ca3af;
-    }
-    .dot { width: 10px; height: 10px; border-radius: 50%; }
-    .dot.r { background: #ff5f56; }
-    .dot.y { background: #ffbd2e; }
-    .dot.g { background: #27c93f; }
-    pre {
-      padding: 14px 16px;
-      font-size: 12px;
-      line-height: 1.5;
-      color: #d1d5db;
-      overflow-x: auto;
-    }
-    .kw { color: #c084fc; }
-    .fn { color: #60a5fa; }
-    .str { color: #f472b6; }
-    .cm { color: #6b7280; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flower Bouquet</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(ellipse at center, #17201e, #080b10 65%, #030509);
+}
+
+.scene {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+
+canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.bouquet {
+    width: min(96vw, 900px);
+    height: min(94vh, 760px);
+    position: relative;
+    z-index: 2;
+}
+
+svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.stem {
+    fill: none;
+    stroke: url(#stemGrad);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: draw 3s ease forwards;
+}
+
+.leaf {
+    fill: url(#leafGrad);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: leafOpen 1.5s ease forwards;
+}
+
+.flower {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bloom 2s cubic-bezier(.16,.8,.22,1) forwards;
+}
+
+.petal {
+    stroke: #ffffff30;
+    stroke-width: .7;
+}
+
+@keyframes draw {
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes leafOpen {
+    0% { opacity: 0; transform: scale(0) rotate(-25deg); }
+    70% { opacity: 1; transform: scale(1.1) rotate(4deg); }
+    100% { opacity: .95; transform: scale(1); }
+}
+
+@keyframes bloom {
+    0% { opacity: 0; transform: scale(.05) rotate(-18deg); }
+    65% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+</style>
 </head>
+
 <body>
-  <div class="hud">
-    <button id="replayBtn">Tekrar Oynat</button>
-    <button id="codeBtn">Kodu Gizle/Göster</button>
-  </div>
 
-  <div class="code-card" id="codeCard">
-    <div class="code-bar">
-      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-      <span style="margin-left:6px;">cicek-buketi.js</span>
+<div class="scene">
+    <canvas id="stars"></canvas>
+
+    <div class="bouquet">
+        <svg viewBox="0 0 900 700">
+
+            <defs>
+                <linearGradient id="stemGrad" x1="0" y1="1" x2="1" y2="0">
+                    <stop stop-color="#244c3b"/>
+                    <stop offset=".5" stop-color="#5e9a70"/>
+                    <stop offset="1" stop-color="#a0b77c"/>
+                </linearGradient>
+
+                <linearGradient id="leafGrad" x1="0" y1="1" x2="1" y2="0">
+                    <stop stop-color="#173d31"/>
+                    <stop offset=".55" stop-color="#397b55"/>
+                    <stop offset="1" stop-color="#91b77b"/>
+                </linearGradient>
+
+                <radialGradient id="pink">
+                    <stop stop-color="#ffe4cf"/>
+                    <stop offset=".45" stop-color="#e8a1bc"/>
+                    <stop offset="1" stop-color="#9a557f"/>
+                </radialGradient>
+
+                <radialGradient id="lilac">
+                    <stop stop-color="#fff0dc"/>
+                    <stop offset=".45" stop-color="#c99bd9"/>
+                    <stop offset="1" stop-color="#75518e"/>
+                </radialGradient>
+
+                <radialGradient id="gold">
+                    <stop stop-color="#fff5c1"/>
+                    <stop offset=".45" stop-color="#e7c66c"/>
+                    <stop offset="1" stop-color="#a77b3f"/>
+                </radialGradient>
+
+                <radialGradient id="centerGrad">
+                    <stop stop-color="#fff5b2"/>
+                    <stop offset=".65" stop-color="#e6b65d"/>
+                    <stop offset="1" stop-color="#9a693d"/>
+                </radialGradient>
+            </defs>
+
+            <g id="stems"></g>
+            <g id="leaves"></g>
+            <g id="blooms"></g>
+
+        </svg>
     </div>
-    <pre><span class="cm">//ASCII-açan-çiçek-buketi - pure JS canvas</span>
-<span class="kw">const</span> chars = <span class="str">'.:-=+*#%@'</span>;
-<span class="kw">const</span> hues = [<span class="str">'#ef90b8'</span>, <span class="str">'#f472b6'</span>, <span class="str">'#facc15'</span>, <span class="str">'#fb923c'</span>];
-<span class="kw">function</span> <span class="fn">growStems</span>(p) {
-  <span class="kw">for</span> (<span class="kw">let</span> i = 0; i < 11; i++) {
-    <span class="fn">drawStem</span>(540, 720, angle(i), p);
-  }
+</div>
+
+<script>
+const ns = "http://www.w3.org/2000/svg";
+
+const stems = document.querySelector("#stems");
+const leaves = document.querySelector("#leaves");
+const blooms = document.querySelector("#blooms");
+
+function make(tag, attrs, parent) {
+    const e = document.createElementNS(ns, tag);
+
+    for (const [key, value] of Object.entries(attrs)) {
+        e.setAttribute(key, value);
+    }
+
+    parent.appendChild(e);
+    return e;
 }
-<span class="kw">function</span> <span class="fn">formBuds</span>(p) {
-  stems.<span class="fn">forEach</span>((s, i) =>
-    <span class="fn">drawBud</span>(s.tipX, s.tipY, hues[i % 3], p));
+
+// Çiçeklerin konumları
+const flowers = [
+    [450,130,"pink",8],
+    [386,155,"lilac",7],
+    [516,158,"lilac",7],
+    [326,205,"pink",7],
+    [574,205,"gold",7],
+    [270,260,"lilac",6],
+    [630,258,"pink",7],
+    [355,270,"gold",7],
+    [540,278,"pink",7],
+    [435,225,"lilac",8],
+    [220,320,"pink",6],
+    [680,320,"lilac",6],
+    [305,330,"gold",7],
+    [600,340,"gold",7],
+    [390,345,"pink",7],
+    [500,350,"lilac",7],
+    [455,390,"gold",6],
+    [350,405,"lilac",6],
+    [555,410,"pink",6],
+    [260,390,"gold",6],
+    [645,390,"pink",6],
+    [410,285,"pink",7],
+    [490,285,"gold",7],
+    [315,265,"lilac",6],
+    [585,270,"lilac",6],
+    [450,185,"gold",7],
+    [375,215,"pink",6],
+    [525,220,"pink",6],
+    [290,300,"lilac",6],
+    [610,300,"gold",6]
+];
+
+function pathPoint(t, p0, p1, p2, p3) {
+    let u = 1-t;
+
+    return {
+        x: u*u*u*p0.x + 3*u*u*t*p1.x +
+           3*u*t*t*p2.x + t*t*t*p3.x,
+
+        y: u*u*u*p0.y + 3*u*u*t*p1.y +
+           3*u*t*t*p2.y + t*t*t*p3.y
+    };
 }
-<span class="kw">function</span> <span class="fn">bloomBouquet</span>(t) {
-  stems.<span class="fn">forEach</span>((s, i) => {
-    <span class="fn">openPetals</span>(s.tip, t, hues[(i + 1) % 3], t);
-    <span class="fn">drawStamens</span>(s.tip, <span class="str">'#fde047'</span>);
-  });
-}</pre>
-  </div>
 
-  <canvas id="c"></canvas>
+flowers.forEach((f, i) => {
 
-  <script>
-    const canvas = document.getElementById("c");
-    const ctx = canvas.getContext("2d");
+    const [x,y,type,n] = f;
 
-    const CHARS = ".:-=+*#%@";
-    const PALETTES = [
-      ["#f9a8d4", "#f472b6", "#db2777"],
-      ["#fde68a", "#facc15", "#fb923c"],
-      ["#e9d5ff", "#c084fc", "#ec4899"],
-      ["#fecdd3", "#fb7185", "#f59e0b"]
-    ];
-    const STAMEN_COLOR = "#fde047";
-    const STEM_COLORS = ["#1f513b", "#2d7a58", "#4ade80"];
+    const base = {
+        x: 450 + (i%5-2)*5,
+        y: 650
+    };
 
-    let W, H, dpr, stars = [], stems = [], startTime = 0;
+    const end = {x, y:y+15};
 
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth;
-      H = window.innerHeight;
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initStars();
+    const c1 = {
+        x: base.x+(x-450)*.18,
+        y: 510
+    };
+
+    const c2 = {
+        x: x+(450-x)*.12,
+        y: y+145
+    };
+
+    const d = `M${base.x},${base.y}
+    C${c1.x},${c1.y}
+    ${c2.x},${c2.y}
+    ${end.x},${end.y}`;
+
+    const stem = make("path", {
+        d,
+        class: "stem"
+    }, stems);
+
+    stem.style.animationDelay = (i*85)+"ms";
+
+    // Yapraklar
+    [0.27,0.43,0.59,0.72].forEach((t,j) => {
+
+        if ((i+j)%3===1) return;
+
+        const p = pathPoint(t,base,c1,c2,end);
+        const side = ((i+j)%2 ? 1 : -1);
+
+        const leaf = make("path", {
+            d: `
+            M ${p.x} ${p.y}
+            Q ${p.x+side*32} ${p.y-28}
+              ${p.x+side*55} ${p.y-8}
+            Q ${p.x+side*31} ${p.y+12}
+              ${p.x} ${p.y} Z
+            `,
+            class: "leaf"
+        }, leaves);
+
+        leaf.style.animationDelay =
+            (i*85+900+j*170)+"ms";
+    });
+
+    // Çiçek
+    const flower = make("g", {
+        class: "flower"
+    }, blooms);
+
+    const colors = {
+        pink: "url(#pink)",
+        lilac: "url(#lilac)",
+        gold: "url(#gold)"
+    };
+
+    for (let p=0; p<n; p++) {
+
+        const a = Math.PI*2*p/n;
+
+        const cx = x+Math.cos(a)*14;
+        const cy = y+Math.sin(a)*14;
+
+        make("ellipse", {
+            cx,
+            cy,
+            rx: 10.5,
+            ry: 19,
+            transform:
+                `rotate(${a*180/Math.PI+90} ${cx} ${cy})`,
+            fill: colors[type],
+            class: "petal"
+        }, flower);
     }
 
-    function initStars() {
-      stars = Array.from({ length: 140 }, () => ({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        r: Math.random() * 1.4 + 0.3,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.6 + Math.random() * 1.6
-      }));
-    }
+    make("circle", {
+        cx:x,
+        cy:y,
+        r:7.2,
+        class:"center"
+    },flower);
 
-    function buildStems() {
-      const originX = W * 0.5;
-      const originY = H * 0.88;
-      const count = 11;
-      const spread = Math.min(W, H) * 0.42;
+    flower.style.animationDelay =
+        (1900+i*245)+"ms";
+});
 
-      stems = Array.from({ length: count }, (_, i) => {
-        const t = count === 1 ? 0 : (i / (count - 1)) * 2 - 1; // -1 .. 1
-        const arch = 1 - Math.abs(t) * 0.32;
-        const tipX = originX + t * spread * 0.92;
-        const tipY = originY - Math.min(H * 0.58, 390) * arch + Math.abs(t) * 45;
-        const ctrlX = originX + t * spread * 0.42;
-        const ctrlY = originY - (originY - tipY) * 0.62;
-        const palette = PALETTES[i % PALETTES.length];
-        const petalCount = 7 + (i % 3) * 2;
-        const baseRadius = 36 + (arch * 22);
+// Yıldızlı arka plan
+const canvas = document.querySelector("#stars");
+const ctx = canvas.getContext("2d");
 
-        return {
-          originX, originY, ctrlX, ctrlY, tipX, tipY,
-          palette, petalCount, baseRadius,
-          delay: Math.abs(t) * 0.14 + (i % 2) * 0.05,
-          phaseOffset: i * 0.9
-        };
-      });
-    }
+let w,h,stars=[];
 
-    function quadBezier(p0, p1, p2, t) {
-      const u = 1 - t;
-      return u * u * p0 + 2 * u * t * p1 + t * t * p2;
-    }
+function resize() {
 
-    function clamp01(v) {
-      return Math.max(0, Math.min(1, v));
-    }
+    const dpr = Math.min(devicePixelRatio||1,2);
 
-    function easeOutCubic(t) {
-      return 1 - Math.pow(1 - t, 3);
-    }
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
 
-    function drawStars(now) {
-      for (const s of stars) {
-        const alpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.001 * s.speed + s.phase));
-        ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
+    canvas.width = w*dpr;
+    canvas.height = h*dpr;
+
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+    stars = Array.from({length:125},()=>({
+        x:Math.random()*w,
+        y:Math.random()*h,
+        r:Math.random()*1.15+.2,
+        a:Math.random()*.55+.15,
+        s:Math.random()*1.5+.3
+    }));
+}
+
+function twinkle(t) {
+
+    ctx.clearRect(0,0,w,h);
+
+    stars.forEach((s,i)=>{
+
+        const a = s.a *
+            (.65+.35*Math.sin(t*.0007*s.s+i));
+
+        ctx.fillStyle = `rgba(210,225,220,${a})`;
+
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
         ctx.fill();
-      }
-    }
-
-    function drawGlyph(ch, x, y, color, size, alpha = 1) {
-      ctx.save();
-      ctx.globalAlpha = clamp01(alpha);
-      ctx.fillStyle = color;
-      ctx.font = `600 ${size}px ui-monospace, Menlo, monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(ch, x, y);
-      ctx.restore();
-    }
-
-    function drawStem(s, growP, time) {
-      const steps = 34;
-      const maxStep = Math.floor(steps * growP);
-      for (let i = 0; i <= maxStep; i++) {
-        const t = i / steps;
-        const x = quadBezier(s.originX, s.ctrlX, s.tipX, t);
-        const y = quadBezier(s.originY, s.ctrlY, s.tipY, t);
-        const sway = Math.sin(time * 1.4 + s.phaseOffset + t * 2) * 2.2 * t;
-        const ch = CHARS[Math.min(CHARS.length - 1, Math.floor((0.45 + 0.5 * t) * CHARS.length))];
-        const col = STEM_COLORS[i % STEM_COLORS.length];
-        drawGlyph(ch, x + sway, y, col, 11, 0.85);
-
-        // Yan yaprak kümeleri
-        if (growP > 0.45 && (i === 12 || i === 22)) {
-          const dir = i === 12 ? -1 : 1;
-          for (let l = 1; l <= 5; l++) {
-            const lx = x + sway + dir * l * 9;
-            const ly = y - l * 3.5;
-            const lch = CHARS[Math.max(1, 7 - l)];
-            drawGlyph(lch, lx, ly, "#34d399", 10, 0.72 * clamp01((growP - 0.45) * 2.2));
-          }
-        }
-      }
-    }
-
-    function drawFlower(s, budP, bloomP, time) {
-      const swayX = Math.sin(time * 1.4 + s.phaseOffset) * 3.5;
-      const swayY = Math.cos(time * 1.1 + s.phaseOffset) * 1.8;
-      const cx = s.tipX + swayX;
-      const cy = s.tipY + swayY;
-
-      // Tomurcuk evresi
-      if (budP > 0) {
-        const rings = 3;
-        for (let r = 0; r < rings; r++) {
-          const count = 6 + r * 4;
-          const rad = (5 + r * 5) * budP;
-          for (let k = 0; k < count; k++) {
-            const a = (k / count) * Math.PI * 2 + time * 0.25;
-            const px = cx + Math.cos(a) * rad;
-            const py = cy + Math.sin(a) * rad * 0.85;
-            const ch = CHARS[Math.min(CHARS.length - 1, 3 + r * 2)];
-            drawGlyph(ch, px, py, s.palette[r % s.palette.length], 11, budP * 0.85);
-          }
-        }
-      }
-
-      // Açılma evresi
-      if (bloomP > 0) {
-        const layers = [
-          { scale: 1.0,  count: s.petalCount,     colorIdx: 2, charBias: 0.85 },
-          { scale: 0.72, count: s.petalCount - 1, colorIdx: 1, charBias: 0.70 },
-          { scale: 0.45, count: 6,                colorIdx: 0, charBias: 0.55 }
-        ];
-
-        for (const layer of layers) {
-          const radius = s.baseRadius * layer.scale * easeOutCubic(bloomP);
-          for (let p = 0; p < layer.count; p++) {
-            const angle = (p / layer.count) * Math.PI * 2 + s.phaseOffset * 0.2 + Math.sin(time * 0.8 + p) * 0.04;
-            const steps = 6;
-            for (let d = 1; d <= steps; d++) {
-              const frac = d / steps;
-              const dist = radius * frac;
-              const px = cx + Math.cos(angle) * dist;
-              const py = cy + Math.sin(angle) * dist * 0.78 - frac * 8 * bloomP;
-              const idx = Math.min(CHARS.length - 1, Math.floor(frac * layer.charBias * CHARS.length));
-              drawGlyph(CHARS[idx], px, py, s.palette[layer.colorIdx], 12, bloomP * 0.92);
-            }
-          }
-        }
-
-        // Sarı polen merkezi
-        const coreR = 9 * easeOutCubic(bloomP);
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2 + time * 0.7;
-          const px = cx + Math.cos(a) * coreR * (k % 2 ? 1 : 0.45);
-          const py = cy + Math.sin(a) * coreR * (k % 2 ? 1 : 0.45);
-          drawGlyph(k % 2 === 0 ? "*" : "@", px, py, STAMEN_COLOR, 12, bloomP);
-        }
-      }
-    }
-
-    function render(now) {
-      if (!startTime) startTime = now;
-      const elapsed = (now - startTime) / 1000;
-
-      ctx.fillStyle = "rgba(7, 8, 17, 0.42)";
-      ctx.fillRect(0, 0, W, H);
-
-      drawStars(now);
-
-      for (const s of stems) {
-        const t = Math.max(0, elapsed - s.delay);
-        const growP = easeOutCubic(clamp01(t / 1.8));
-        const budP = clamp01((t - 1.35) / 1.0);
-        const bloomP = clamp01((t - 2.15) / 2.2);
-
-        drawStem(s, growP, elapsed);
-        drawFlower(s, budP, bloomP, elapsed);
-      }
-
-      requestAnimationFrame(render);
-    }
-
-    document.getElementById("replayBtn").addEventListener("click", () => {
-      ctx.fillStyle = "#070811";
-      ctx.fillRect(0, 0, W, H);
-      startTime = performance.now();
     });
 
-    document.getElementById("codeBtn").addEventListener("click", () => {
-      document.getElementById("codeCard").classList.toggle("hidden");
-    });
+    requestAnimationFrame(twinkle);
+}
 
-    window.addEventListener("resize", () => {
-      resize();
-      buildStems();
-    });
+addEventListener("resize",resize);
 
-    resize();
-    buildStems();
-    ctx.fillStyle = "#070811";
-    ctx.fillRect(0, 0, W, H);
-    requestAnimationFrame(render);
-  </script>
+resize();
+requestAnimationFrame(twinkle);
+</script>
+
 </body>
 </html>
