@@ -1,189 +1,589 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kodla Çiçek Buketi</title>
-<style>
-html,body{margin:0;height:100%;background:#030306;display:grid;place-items:center}
-canvas{width:min(100vw,56.25vh);height:auto;cursor:pointer;display:block}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Flower Bouquet — Pure JS Canvas (@vibelesskod)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020205;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #sceneCanvas {
+      width: min(100vw, calc(100vh * 1080 / 770));
+      height: auto;
+      aspect-ratio: 1080 / 770;
+      display: block;
+      cursor: pointer;
+    }
+
+    .hint, .watermark, .dedication {
+      position: fixed;
+      font-family: 'Cascadia Code', Consolas, monospace;
+      pointer-events: none;
+      user-select: none;
+      letter-spacing: 0.3px;
+    }
+    .hint, .watermark {
+      bottom: 18px;
+      font-size: 14px;
+    }
+    .hint {
+      left: 22px;
+      color: rgba(248, 250, 252, 0.42);
+    }
+    .watermark {
+      right: 22px;
+      font-weight: 600;
+      color: rgba(134, 239, 172, 0.52);
+    }
+    .dedication {
+      bottom: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(254, 240, 138, 0.78);
+      text-shadow: 0 0 14px rgba(244, 114, 182, 0.45);
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body>
-<canvas id="c" width="720" height="1280" aria-label="Açan ASCII çiçek buketi. Baştan oynatmak için tıkla."></canvas>
-<script>
-const ctx = document.getElementById('c').getContext('2d');
-const HUES = ['#f4728a', '#d472d6', '#facc15', '#fb923c'];
-const HEADS = [ // x, y, z (buket tabanına göre)
-  [-95,-455,0],[5,-470,-40],[105,-450,10],[-165,-365,-20],[-55,-380,70],[55,-390,40],
-  [170,-355,-30],[-115,-290,50],[10,-300,100],[120,-280,60],[0,-395,-80]
-];
-const rnd = (a,b) => a + Math.random()*(b-a);
-const clamp = v => Math.max(0, Math.min(1, v));
-const pts = [];
+  <canvas id="sceneCanvas" width="1080" height="770"></canvas>
+  <div class="dedication" id="dedicationLabel"></div>
+  <div class="hint">Click to replay</div>
+  <div class="watermark">@vibelesskod</div>
 
-HEADS.forEach(([hx,hy,hz], i) => {
-  // saplar ve yapraklar
-  for (let n = 0; n < 70; n++) {
-    const u = n/69, x = hx*u*u, y = hy*u, z = hz*u;
-    for (let k = -1; k <= 1; k++)
-      pts.push({t:'sap', u, x:x+k*4, y, z, c:k ? '#1f7a55' : '#34a374', ch:k ? ':' : '|'});
-  }
-  // çiçek başı: 6 taç yaprak
-  for (let p = 0; p < 6; p++) {
-    const a = p*Math.PI/3 + i;
-    for (let n = 0; n < 75; n++) {
-      const r = Math.sqrt(Math.random()), side = rnd(-1,1);
-      const along = r*62, wide = side*Math.sin(Math.PI*Math.min(r,.95))*19;
-      // sakura hedefi: 5 geniş, ucu çentikli yaprak
-      const k = (p*75 + n) % 5, r2 = Math.sqrt(Math.random()), s2 = rnd(-1,1);
-      const sak = {
-        a: k*Math.PI*2/5 + i*.7,
-        along: r2*56*(r2 > .6 ? .8 + .2*Math.min(1, Math.abs(s2)*2.5) : 1),
-        wide: s2*Math.sin(Math.PI*Math.min(r2,.8)*.93)*26,
-        c: r2 < .3 ? '#f0608f' : Math.abs(s2) > .7 || r2 > .8 ? '#ffe3ec' : '#ffb0ca',
-        ch: r2 < .3 ? '*' : '@'
+  <script>
+    // Deterministic PRNG (Mulberry32)
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
-      pts.push({t:'tac', sak, i, r, along, wide, a, hx, hy, hz,
-        c:HUES[i%4], ch: Math.abs(side) > .7 ? '*' : r < .4 ? '#' : '%'});
     }
-  }
-  for (let n = 0; n < 14; n++)
-    pts.push({t:'orta', x:hx+rnd(-9,9), y:hy+rnd(-9,9), z:hz+22, c:'#fde047', ch:'@'});
-});
-// alttaki geniş yapraklar
-for (let l = 0; l < 8; l++) {
-  const dir = l%2 ? 1 : -1, len = 130 + l*14;
-  for (let n = 0; n < 130; n++) {
-    const u = Math.random(), w = rnd(-1,1)*Math.sin(Math.PI*u)*16;
-    pts.push({t:'sap', u:u*.6, x:dir*len*u + w*.5, y:-(230-l*12)*Math.pow(u,1.4) + w,
-      z:(l-4)*16, c:'#2b8f68', ch: u > .8 ? '.' : '='});
-  }
-}
-const stars = Array.from({length:140}, () => [rnd(0,720), rnd(0,760), rnd(0,6)]);
 
-const CODE = `// acan-buket.js - saf JS + canvas
-const hues = ['#f4728a','#d472d6','#facc15','#fb923c'];
-function growStems(p) {
-  for (let i = 0; i < 11; i++)
-    drawStem(360, 700, heads[i], p);
-}
-function formBuds(p) {
-  heads.forEach((h, i) =>
-    drawBud(h, hues[i % 4], p));
-}
-function bloom(t) {
-  heads.forEach((h, i) => {
-    openPetals(h, 6, hues[i % 4], t);
-    drawStamens(h, '#fde047');
-  });
-}
-function toSakura(t) {
-  heads.forEach(h => morph(h, 5, '#ffb0ca', t)); }`;
+    function easeOutCubic(x) {
+      const c = Math.max(0, Math.min(1, x));
+      return 1 - Math.pow(1 - c, 3);
+    }
 
-let start = performance.now();
-ctx.canvas.onclick = () => start = performance.now();
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-function text(s, x, y, color, size, align = 'left', font = 'monospace') {
-  ctx.fillStyle = color; ctx.textAlign = align;
-  ctx.font = `bold ${size}px ${font}`; ctx.fillText(s, x, y);
-}
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const dedicationEl = document.getElementById('dedicationLabel');
 
-function frame(now) {
-  const t = still ? 30 : (now - start)/1000;
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#07070d'; ctx.fillRect(0,0,720,1280);
-  stars.forEach(([x,y,f]) => {
-    ctx.globalAlpha = .2 + .2*Math.sin(t*2+f);
-    ctx.fillStyle = '#9fb4ff'; ctx.fillRect(x,y,2,2);
-  });
+    // Optional URL dedication: ?text=Name
+    const params = new URLSearchParams(location.search);
+    const customText = params.get('text')?.trim();
+    if (customText) {
+      dedicationEl.textContent = `<${customText.slice(0, 32)} />`;
+    }
 
-  const grow = clamp((t-1.5)/6), bud = clamp((t-7.5)/3), open = clamp((t-12)/7);
-  const rot = still ? 0 : Math.sin(t*.55)*.27, cos = Math.cos(rot), sin = Math.sin(rot);
-  const list = [];
-  const morph = i => { const m = clamp((t-20.5-(i%5)*.35)/3); return m*m*(3-2*m); };
+    const rand = mulberry32(202730);
+    const rr = (a, b) => a + rand() * (b - a);
 
-  for (const q of pts) {
-    let x = q.x, y = q.y, z = q.z;
-    if (q.t === 'sap') { if (q.u > grow) continue; }
-    else if (q.t === 'orta') { if (open < .6) continue; }
-    else {
-      if (!bud) continue;
-      // her çiçek biraz farklı zamanda açar
-      const o = clamp(open*1.6 - (q.i%5)*.12);
-      const e = o*o*(3-2*o), size = bud*(.3 + .7*e);
-      const ang = q.a + (1-e)*1.2, wide = q.wide*size;
-      const along = q.along*size*(.35 + .65*e);
-      x = q.hx + Math.cos(ang)*along - Math.sin(ang)*wide;
-      y = q.hy + Math.sin(ang)*along + Math.cos(ang)*wide - (1-e)*q.r*16;
-      z = q.hz + q.r*q.r*18*e;
-      const m = morph(q.i);
-      if (m) {
-        const g = q.sak;
-        const sx = q.hx + Math.cos(g.a)*g.along - Math.sin(g.a)*g.wide;
-        const sy = q.hy + Math.sin(g.a)*g.along + Math.cos(g.a)*g.wide;
-        // yapraklar hafifçe dönerek yeni yerine gider
-        const swirl = Math.sin(m*Math.PI)*18;
-        x += (sx-x)*m + Math.cos(q.a*3+m*6)*swirl;
-        y += (sy-y)*m + Math.sin(q.a*3+m*6)*swirl;
+    const W = 1080, H = 770;
+    const COLS = 180, ROWS = 110;
+    const CELL_W = 6.0, CELL_H = 7.0;
+    const OFF_X = 0, OFF_Y = 0;
+    const BASE_X = 90, BASE_Y = 107;
+    const RAMP = ' .,:;+*#%@';
+
+    // Offscreen botanical canvas rasterized into shaded ASCII cells
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = COLS;
+    offCanvas.height = ROWS;
+    const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Background deep starfield
+    const bgStars = Array.from({ length: 165 }, () => ({
+      x: rand() * W,
+      y: rand() * H,
+      ch: rand() < 0.28 ? '+' : '·',
+      a: rr(0.15, 0.52),
+      p: rand() * Math.PI * 2,
+      s: rr(1.2, 2.8),
+      tint: rand() < 0.72 ? '248, 250, 252' : rand() < 0.5 ? '254, 240, 138' : '251, 207, 232',
+    }));
+
+    // Floating luminous stardust emitted around blooming bouquet
+    const floatDust = Array.from({ length: 50 }, () => ({
+      x: W / 2 + rr(-360, 360),
+      y: rr(120, 730),
+      vy: rr(16, 42),
+      vx: rr(-10, 10),
+      ch: rand() < 0.45 ? '*' : '·',
+      p: rand() * Math.PI * 2,
+      sz: rr(11, 18),
+      tint: rand() < 0.45 ? '253, 224, 71' : rand() < 0.5 ? '253, 164, 175' : '167, 243, 208',
+    }));
+
+    // 6 Curved Base Lily Leaves (fanned left and right from bouquet base)
+    const BASE_LEAVES = [
+      { tipX: 39, tipY: 64, ctrlX: 61, ctrlY: 91, width: 4.8, delay: 0.14, swayP: 0.4 },
+      { tipX: 50, tipY: 77, ctrlX: 67, ctrlY: 96, width: 5.1, delay: 0.08, swayP: 1.2 },
+      { tipX: 64, tipY: 87, ctrlX: 75, ctrlY: 100, width: 4.5, delay: 0.22, swayP: 2.1 },
+      { tipX: 141, tipY: 63, ctrlX: 119, ctrlY: 90, width: 4.8, delay: 0.16, swayP: 3.0 },
+      { tipX: 130, tipY: 77, ctrlX: 113, ctrlY: 96, width: 5.1, delay: 0.10, swayP: 4.1 },
+      { tipX: 116, tipY: 88, ctrlX: 105, ctrlY: 101, width: 4.5, delay: 0.25, swayP: 5.0 },
+    ];
+
+    // 11 Layered Lilies (ordered back -> mid -> hero foreground for natural overlapping depth)
+    const FLOWERS = [
+      // Back layer (4 flowers)
+      {
+        tipX: 63, tipY: 25, ctrlX: 75, ctrlY: 66, scale: 0.94, rotOffset: -0.22, bloomDelay: 0.08,
+        swayPhase: 0.3, swayAmp: 1.8,
+        colors: { dark: '#9f1239', mid: '#f43f5e', bright: '#fda4af', tip: '#ffe4e6', spot: '#4c0519' },
+      },
+      {
+        tipX: 117, tipY: 24, ctrlX: 105, ctrlY: 65, scale: 0.94, rotOffset: 0.24, bloomDelay: 0.12,
+        swayPhase: 1.4, swayAmp: 1.8,
+        colors: { dark: '#9a3412', mid: '#fb923c', bright: '#fdba74', tip: '#ffedd5', spot: '#431407' },
+      },
+      {
+        tipX: 47, tipY: 45, ctrlX: 67, ctrlY: 78, scale: 0.90, rotOffset: -0.42, bloomDelay: 0.18,
+        swayPhase: 2.3, swayAmp: 2.1,
+        colors: { dark: '#86198f', mid: '#d946ef', bright: '#f0abfc', tip: '#fae8ff', spot: '#3b0764' },
+      },
+      {
+        tipX: 133, tipY: 46, ctrlX: 113, ctrlY: 79, scale: 0.90, rotOffset: 0.40, bloomDelay: 0.20,
+        swayPhase: 3.1, swayAmp: 2.1,
+        colors: { dark: '#991b1b', mid: '#ef4444', bright: '#f87171', tip: '#fecaca', spot: '#450a0a' },
+      },
+
+      // Mid layer (4 flowers)
+      {
+        tipX: 68, tipY: 40, ctrlX: 78, ctrlY: 75, scale: 1.14, rotOffset: -0.15, bloomDelay: 0.04,
+        swayPhase: 4.0, swayAmp: 1.6,
+        colors: { dark: '#a16207', mid: '#eab308', bright: '#fde047', tip: '#fef9c3', spot: '#713f12' },
+      },
+      {
+        tipX: 112, tipY: 39, ctrlX: 102, ctrlY: 74, scale: 1.14, rotOffset: 0.17, bloomDelay: 0.06,
+        swayPhase: 5.2, swayAmp: 1.6,
+        colors: { dark: '#c2410c', mid: '#f97316', bright: '#fb923c', tip: '#fed7aa', spot: '#7c2d12' },
+      },
+      {
+        tipX: 61, tipY: 65, ctrlX: 75, ctrlY: 88, scale: 1.10, rotOffset: -0.28, bloomDelay: 0.24,
+        swayPhase: 1.8, swayAmp: 1.4,
+        colors: { dark: '#9d174d', mid: '#ec4899', bright: '#f472b6', tip: '#fbcfe8', spot: '#500724' },
+      },
+      {
+        tipX: 119, tipY: 64, ctrlX: 105, ctrlY: 88, scale: 1.10, rotOffset: 0.29, bloomDelay: 0.27,
+        swayPhase: 2.9, swayAmp: 1.4,
+        colors: { dark: '#7e22ce', mid: '#c026d3', bright: '#e879f9', tip: '#f5d0fe', spot: '#3b0764' },
+      },
+
+      // Hero foreground layer (3 large focal lilies)
+      {
+        tipX: 90, tipY: 28, ctrlX: 89, ctrlY: 67, scale: 1.28, rotOffset: 0.06, bloomDelay: 0.0,
+        swayPhase: 0.8, swayAmp: 1.3,
+        colors: { dark: '#991b1b', mid: '#ef4444', bright: '#fca5a5', tip: '#fee2e2', spot: '#450a0a' },
+      },
+      {
+        tipX: 89, tipY: 53, ctrlX: 89, ctrlY: 81, scale: 1.24, rotOffset: 0.34, bloomDelay: 0.14,
+        swayPhase: 3.7, swayAmp: 1.0,
+        colors: { dark: '#be123c', mid: '#fb7185', bright: '#fecdd3', tip: '#fff1f2', spot: '#4c0519' },
+      },
+      {
+        tipX: 91, tipY: 73, ctrlX: 90, ctrlY: 92, scale: 1.08, rotOffset: -0.18, bloomDelay: 0.30,
+        swayPhase: 4.9, swayAmp: 0.9,
+        colors: { dark: '#b45309', mid: '#f59e0b', bright: '#fcd34d', tip: '#fef3c7', spot: '#78350f' },
+      },
+    ];
+
+    function qBez(p0, p1, p2, t) {
+      const inv = 1 - t;
+      return inv * inv * p0 + 2 * inv * t * p1 + t * t * p2;
+    }
+
+    function drawQuadraticLeaf(c2d, x0, y0, cx, cy, x1, y1, maxWidth, p) {
+      if (p <= 0.02) return;
+      const gx = qBez(x0, cx, x1, p);
+      const gy = qBez(y0, cy, y1, p);
+      const mx = x0 + (cx - x0) * p;
+      const my = y0 + (cy - y0) * p;
+
+      const dx = gx - x0;
+      const dy = gy - y0;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const w = maxWidth * (0.42 + 0.58 * p);
+
+      c2d.save();
+      const grad = c2d.createLinearGradient(x0, y0, gx, gy);
+      grad.addColorStop(0, '#14532d');
+      grad.addColorStop(0.55, '#22c55e');
+      grad.addColorStop(1, '#86efac');
+      c2d.fillStyle = grad;
+
+      c2d.beginPath();
+      c2d.moveTo(x0, y0);
+      c2d.quadraticCurveTo(mx + nx * w, my + ny * w, gx, gy);
+      c2d.quadraticCurveTo(mx - nx * w, my - ny * w, x0, y0);
+      c2d.fill();
+
+      // Highlight central rib vein
+      c2d.strokeStyle = 'rgba(187, 247, 208, 0.72)';
+      c2d.lineWidth = 0.85;
+      c2d.beginPath();
+      c2d.moveTo(x0, y0);
+      c2d.quadraticCurveTo(mx, my, gx, gy);
+      c2d.stroke();
+      c2d.restore();
+    }
+
+    function drawSinglePetal(c2d, length, width, c, layerBoost) {
+      const grad = c2d.createLinearGradient(0, 0, length, 0);
+      if (layerBoost < 1) {
+        grad.addColorStop(0, c.spot);
+        grad.addColorStop(0.28, c.dark);
+        grad.addColorStop(0.75, c.mid);
+        grad.addColorStop(1, c.bright);
+      } else {
+        grad.addColorStop(0, c.dark);
+        grad.addColorStop(0.35, c.mid);
+        grad.addColorStop(0.78, c.bright);
+        grad.addColorStop(1, c.tip);
+      }
+      c2d.fillStyle = grad;
+
+      c2d.beginPath();
+      c2d.moveTo(0, 0);
+      c2d.bezierCurveTo(length * 0.28, -width, length * 0.76, -width * 0.85, length, 0);
+      c2d.bezierCurveTo(length * 0.76, width * 0.85, length * 0.28, width, 0, 0);
+      c2d.fill();
+
+      // Subtle petal edge light & center ridge vein
+      c2d.strokeStyle = c.tip;
+      c2d.globalAlpha = layerBoost < 1 ? 0.25 : 0.52;
+      c2d.lineWidth = 0.75;
+      c2d.beginPath();
+      c2d.moveTo(length * 0.14, 0);
+      c2d.lineTo(length * 0.92, 0);
+      c2d.stroke();
+
+      // Characteristic lily throat freckles
+      c2d.globalAlpha = layerBoost < 1 ? 0.5 : 0.88;
+      c2d.fillStyle = c.spot;
+      const dots = [
+        [length * 0.25, -width * 0.18],
+        [length * 0.34, width * 0.16],
+        [length * 0.40, -width * 0.08],
+        [length * 0.30, 0.0],
+      ];
+      for (const [dx, dy] of dots) {
+        c2d.beginPath();
+        c2d.arc(dx, dy, 0.65, 0, Math.PI * 2);
+        c2d.fill();
+      }
+      c2d.globalAlpha = 1;
+    }
+
+    function drawLilyOrBud(c2d, x, y, stemAngle, f, budP, openP) {
+      const visibleP = Math.max(budP, openP);
+      if (visibleP <= 0.02) return;
+
+      const s = f.scale;
+      const budGrow = easeOutCubic(clamp(budP, 0, 1));
+      const baseAngle = stemAngle;
+
+      c2d.save();
+      c2d.translate(x, y);
+
+      // Green calyx cup at the flower base during bud phase
+      if (budGrow > 0.1 && openP < 0.85) {
+        c2d.save();
+        c2d.rotate(baseAngle);
+        c2d.globalAlpha = 1 - openP;
+        c2d.fillStyle = '#16a34a';
+        c2d.beginPath();
+        c2d.moveTo(-0.5 * s, 0);
+        c2d.quadraticCurveTo(2.4 * s, -2.5 * s * budGrow, 4.2 * s * budGrow, -1.6 * s * budGrow);
+        c2d.lineTo(3.2 * s * budGrow, 0);
+        c2d.lineTo(4.2 * s * budGrow, 1.6 * s * budGrow);
+        c2d.quadraticCurveTo(2.4 * s, 2.5 * s * budGrow, -0.5 * s, 0);
+        c2d.fill();
+        c2d.restore();
+      }
+
+      // 6 petals in 2 staggered depth tiers (3 outer + 3 luminous inner)
+      for (let tier = 0; tier < 2; tier++) {
+        const layerBoost = tier === 0 ? 0.82 : 1.0;
+        for (let k = 0; k < 3; k++) {
+          const idx = tier + k * 2;
+          const radialAngle = f.rotOffset + (idx * Math.PI) / 3;
+          const budOffsets = [-0.36, 0.36, -0.18, 0.18, -0.05, 0.05];
+          const budAngle = baseAngle + budOffsets[idx] * (0.5 + 0.5 * budGrow);
+
+          const diff = ((radialAngle - budAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          const angle = budAngle + diff * openP;
+
+          const petalLen = (8.8 * budGrow + 5.2 * openP) * s * (tier === 0 ? 0.95 : 1.0);
+          const petalW = (2.75 * budGrow + 1.65 * openP) * s;
+
+          c2d.save();
+          c2d.rotate(angle);
+          drawSinglePetal(c2d, petalLen, petalW, f.colors, layerBoost);
+          c2d.restore();
+        }
+      }
+
+      // Luminous flower throat & curved pollen stamens emerge as bloom opens
+      if (openP > 0.15) {
+        const stP = easeOutCubic(clamp((openP - 0.15) / 0.85, 0, 1));
+        c2d.save();
+        c2d.fillStyle = '#fef08a';
+        c2d.beginPath();
+        c2d.arc(0, 0, 1.45 * s * stP, 0, Math.PI * 2);
+        c2d.fill();
+
+        const stamenCount = 5;
+        for (let i = 0; i < stamenCount; i++) {
+          const sa = f.rotOffset + (i / stamenCount) * Math.PI * 2 + 0.22;
+          const r = 6.6 * s * stP;
+          const ax = Math.cos(sa) * r;
+          const ay = Math.sin(sa) * r;
+          const cx = Math.cos(sa - 0.25) * r * 0.55;
+          const cy = Math.sin(sa - 0.25) * r * 0.55;
+
+          c2d.strokeStyle = '#d9f99d';
+          c2d.lineWidth = 0.8;
+          c2d.beginPath();
+          c2d.moveTo(0, 0);
+          c2d.quadraticCurveTo(cx, cy, ax, ay);
+          c2d.stroke();
+
+          c2d.fillStyle = i % 2 === 0 ? '#fde047' : '#fb923c';
+          c2d.beginPath();
+          c2d.arc(ax, ay, 1.05 * s, 0, Math.PI * 2);
+          c2d.fill();
+        }
+        c2d.restore();
+      }
+
+      c2d.restore();
+    }
+
+    // Staged intro sequence (ms after start)
+    const TRIGGERS = {
+      stems: 120,
+      buds: 1550,
+      bloom: 2850,
+    };
+
+    let startTime = performance.now();
+
+    function drawFrame(tMs) {
+      const tSec = tMs / 1000;
+
+      // 1. Deep obsidian black background & delicate starfield
+      ctx.fillStyle = '#020205';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.font = '13px "Cascadia Code", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const s of bgStars) {
+        const tw = s.a * (0.45 + 0.55 * Math.sin(tSec * s.s + s.p));
+        ctx.fillStyle = `rgba(${s.tint}, ${tw.toFixed(3)})`;
+        ctx.fillText(s.ch, s.x, s.y);
+      }
+
+      const stemP = tMs >= TRIGGERS.stems
+        ? easeOutCubic(clamp((tMs - TRIGGERS.stems) / 1800, 0, 1))
+        : 0;
+      const budP = tMs >= TRIGGERS.buds
+        ? easeOutCubic(clamp((tMs - TRIGGERS.buds) / 1500, 0, 1))
+        : 0;
+      const bloomRaw = tMs >= TRIGGERS.bloom
+        ? clamp((tMs - TRIGGERS.bloom) / 2400, 0, 1)
+        : 0;
+
+      // Soft warm botanical aurora behind bouquet once buds start blooming
+      if (budP > 0.05 || bloomRaw > 0.01) {
+        const glowAmt = Math.min(1, budP * 0.35 + bloomRaw * 0.85);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const ag = ctx.createRadialGradient(W / 2, 340, 30, W / 2, 340, 440);
+        ag.addColorStop(0, `rgba(244, 114, 182, ${(0.14 * glowAmt).toFixed(3)})`);
+        ag.addColorStop(0.5, `rgba(250, 204, 21, ${(0.07 * glowAmt).toFixed(3)})`);
+        ag.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(W / 2, 340, 440, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (stemP > 0.005) {
+        // 2. Render botanical bouquet onto compact offscreen canvas
+        offCtx.clearRect(0, 0, COLS, ROWS);
+
+        // 2a. Base fanned lily leaves
+        const leafBaseP = clamp((stemP - 0.12) / 0.88, 0, 1);
+        if (leafBaseP > 0) {
+          for (const lf of BASE_LEAVES) {
+            const p = easeOutCubic(clamp((leafBaseP - lf.delay) / (1 - lf.delay), 0, 1));
+            const sw = Math.sin(tSec * 1.3 + lf.swayP) * 1.7 * p;
+            drawQuadraticLeaf(
+              offCtx,
+              BASE_X,
+              BASE_Y,
+              lf.ctrlX + sw * 0.4,
+              lf.ctrlY,
+              lf.tipX + sw,
+              lf.tipY,
+              lf.width,
+              p
+            );
+          }
+        }
+
+        // 2b. 11 curved stems + secondary stem leaves
+        for (let i = 0; i < FLOWERS.length; i++) {
+          const f = FLOWERS[i];
+          const delay = (i / FLOWERS.length) * 0.25;
+          const localStemP = easeOutCubic(clamp((stemP - delay) / (1 - delay), 0, 1));
+          if (localStemP <= 0.01) continue;
+
+          const sway = Math.sin(tSec * 1.35 + f.swayPhase) * f.swayAmp * localStemP;
+          const cx = f.ctrlX + sway * 0.45;
+          const cy = f.ctrlY;
+          const tx = f.tipX + sway;
+          const ty = f.tipY;
+
+          const tipNowX = qBez(BASE_X, cx, tx, localStemP);
+          const tipNowY = qBez(BASE_Y, cy, ty, localStemP);
+          const subCtrlX = BASE_X + (cx - BASE_X) * localStemP;
+          const subCtrlY = BASE_Y + (cy - BASE_Y) * localStemP;
+
+          offCtx.save();
+          const sg = offCtx.createLinearGradient(BASE_X, BASE_Y, tipNowX, tipNowY);
+          sg.addColorStop(0, '#14532d');
+          sg.addColorStop(0.55, '#16a34a');
+          sg.addColorStop(1, '#4ade80');
+          offCtx.strokeStyle = sg;
+          offCtx.lineWidth = i >= 8 ? 2.4 : 2.0;
+          offCtx.lineCap = 'round';
+          offCtx.beginPath();
+          offCtx.moveTo(BASE_X, BASE_Y);
+          offCtx.quadraticCurveTo(subCtrlX, subCtrlY, tipNowX, tipNowY);
+          offCtx.stroke();
+          offCtx.restore();
+
+          if (localStemP > 0.55 && i % 2 === 0) {
+            const subP = clamp((localStemP - 0.55) / 0.45, 0, 1);
+            const sx = qBez(BASE_X, cx, tx, 0.52);
+            const sy = qBez(BASE_Y, cy, ty, 0.52);
+            const dir = tx < BASE_X ? -1 : 1;
+            drawQuadraticLeaf(offCtx, sx, sy, sx + dir * 7, sy - 5, sx + dir * 15, sy - 11, 2.7, subP);
+          }
+        }
+
+        // 2c. Buds & Blooming Lilies at stem tips (rendered back -> front)
+        for (let i = 0; i < FLOWERS.length; i++) {
+          const f = FLOWERS[i];
+          const delay = (i / FLOWERS.length) * 0.25;
+          const localStemP = easeOutCubic(clamp((stemP - delay) / (1 - delay), 0, 1));
+          if (localStemP < 0.85) continue;
+
+          const sway = Math.sin(tSec * 1.35 + f.swayPhase) * f.swayAmp;
+          const cx = f.ctrlX + sway * 0.45;
+          const cy = f.ctrlY;
+          const tx = f.tipX + sway;
+          const ty = f.tipY;
+
+          const stemAngle = Math.atan2(ty - cy, tx - cx);
+          const localBud = budP > 0 ? clamp((budP - f.bloomDelay * 0.5) / (1 - f.bloomDelay * 0.5), 0, 1) : 0;
+          const localOpen = bloomRaw > 0 ? easeOutCubic(clamp((bloomRaw - f.bloomDelay) / (1 - f.bloomDelay), 0, 1)) : 0;
+
+          drawLilyOrBud(offCtx, tx, ty, stemAngle, f, localBud, localOpen);
+        }
+
+        // 3. Rasterize offscreen pixels into luminous colorized ASCII grid
+        const img = offCtx.getImageData(0, 0, COLS, ROWS).data;
+        ctx.save();
+        ctx.font = '700 7.4px "Cascadia Code", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let r = 0; r < ROWS; r++) {
+          const py = Math.round(OFF_Y + r * CELL_H + CELL_H * 0.5);
+          for (let c = 0; c < COLS; c++) {
+            const pIdx = (r * COLS + c) * 4;
+            const a = img[pIdx + 3];
+            if (a < 20) continue;
+
+            const red = img[pIdx];
+            const grn = img[pIdx + 1];
+            const blu = img[pIdx + 2];
+            if (red < 16 && grn < 16 && blu < 16) continue;
+
+            const lum = (0.299 * red + 0.587 * grn + 0.114 * blu) / 255;
+            const shimmer = 0.04 * Math.sin(tSec * 3.4 + c * 0.37 + r * 0.51);
+            const charNorm = clamp(lum * 0.92 + 0.12 + shimmer, 0.12, 1);
+            const charIdx = Math.min(RAMP.length - 1, Math.max(1, Math.floor(charNorm * (RAMP.length - 1))));
+            const ch = RAMP[charIdx];
+
+            const rOut = Math.min(255, Math.round(red * 1.15));
+            const gOut = Math.min(255, Math.round(grn * 1.15));
+            const bOut = Math.min(255, Math.round(blu * 1.15));
+            const alphaOut = clamp((a / 255) * (0.74 + lum * 0.36), 0.18, 1);
+
+            ctx.fillStyle = `rgba(${rOut},${gOut},${bOut},${alphaOut.toFixed(2)})`;
+            ctx.fillText(ch, Math.round(OFF_X + c * CELL_W + CELL_W * 0.5), py);
+          }
+        }
+        ctx.restore();
+      }
+
+      // 4. Rising ambient stardust when flowers bloom
+      if (bloomRaw > 0.05) {
+        ctx.save();
+        const dustFade = Math.min(1, bloomRaw * 1.8);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const d of floatDust) {
+          const y = ((d.y - tSec * d.vy) % (H + 40) + (H + 40)) % (H + 40) - 20;
+          const x = d.x + Math.sin(tSec * 1.5 + d.p) * 18 + d.vx * 0.4;
+          const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 3.2 + d.p));
+          ctx.font = `700 ${d.sz.toFixed(0)}px Consolas, monospace`;
+          ctx.fillStyle = `rgba(${d.tint}, ${(dustFade * tw * 0.65).toFixed(3)})`;
+          ctx.fillText(d.ch, x, y);
+        }
+        ctx.restore();
       }
     }
-    const rx = x*cos + z*sin, rz = z*cos - x*sin, s = 700/(700-rz);
-    const look = q.sak && morph(q.i) > q.r*.6 + .2 ? q.sak : q;
-    list.push([rz, 360 + rx*s, 700 + y*s, look.c, look.ch]);
-  }
 
-  list.sort((a,b) => a[0]-b[0]); // arkadakiler önce çizilir
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 11px monospace';
-  for (const [rz,x,y,c,ch] of list) {
-    ctx.globalAlpha = clamp(.75 + rz/300);
-    ctx.fillStyle = c;
-    ctx.fillText(ch, x, y);
-  }
-  ctx.globalAlpha = 1;
-
-  // dökülen sakura yaprakları
-  const fall = clamp((t-22)/3);
-  if (fall) for (let i = 0; i < 45; i++) {
-    const y = (i*97 + t*(28 + i%5*9)) % 760;
-    const x = (i*163) % 720 + Math.sin(t*1.3+i)*28;
-    ctx.globalAlpha = fall*.8;
-    ctx.fillStyle = i%3 ? '#ffb7cf' : '#ffe3ec';
-    ctx.beginPath(); ctx.ellipse(x, y, 7, 4, t+i, 0, 7); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // kod paneli
-  ctx.fillStyle = '#0d0d15'; ctx.fillRect(20,790,680,470);
-  ['#ff5f57','#febc2e','#28c840'].forEach((c,i) => {
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(44+i*22, 812, 7, 0, 7); ctx.fill();
-  });
-  text('acan-buket.js', 680, 818, '#777b8c', 16, 'right');
-
-  const typed = CODE.slice(0, Math.floor(clamp((t-.5)/19)*CODE.length));
-  const lines = typed.split('\n');
-  lines.forEach((line, i) => {
-    const y = 852 + i*21;
-    text(String(i+1).padStart(2), 36, y, '#454859', 17);
-    let x = 74;
-    // basit sözdizimi renklendirme
-    for (const part of line.split(/(\/\/.*|'[^']*'|\b(?:const|function|for|let)\b|\b\d+\b)/)) {
-      if (!part) continue;
-      const color = part.startsWith('//') ? '#6b7085' : part[0] === "'" ? '#86efac'
-        : /^(const|function|for|let)$/.test(part) ? '#fb7185'
-        : /^\d+$/.test(part) ? '#93c5fd' : '#e5e7eb';
-      text(part, x, y, color, 17);
-      x += ctx.measureText(part).width;
+    function loop(now) {
+      drawFrame(Math.max(0, now - startTime));
+      requestAnimationFrame(loop);
     }
-    if (i === lines.length-1 && t % 1 < .6) {
-      ctx.fillStyle = '#fb7185'; ctx.fillRect(x+2, y-15, 9, 19);
-    }
-  });
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-</script>
+
+    canvas.addEventListener('click', () => {
+      startTime = performance.now();
+    });
+
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>
